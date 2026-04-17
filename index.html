@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<title>Pigeon Garage 🐦</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;}
+:root{
+  --bg:#1a0a2e;--panel:#2d1b4e;--accent:#f0a500;--accent2:#ff6b6b;
+  --green:#00e676;--blue:#40c4ff;--text:#f0e6ff;--dim:#9575cd;
+  --garage:#3d2b6b;--outside:#1b3a1b;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:'Nunito',sans-serif;color:var(--text);}
+
+/* ── Screens ── */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;background:var(--bg);}
+.screen.hidden{display:none;}
+
+/* ── Name Screen ── */
+#nameScreen{background:linear-gradient(135deg,#1a0a2e 0%,#2d0f4e 50%,#0d1a3a 100%);}
+.ns-logo{font-family:'Fredoka One',cursive;font-size:3.2rem;color:var(--accent);text-shadow:0 0 30px rgba(240,165,0,0.5);margin-bottom:.3rem;letter-spacing:2px;}
+.ns-sub{font-size:1rem;color:var(--dim);margin-bottom:2.5rem;}
+.pigeons-deco{font-size:3rem;letter-spacing:8px;margin-bottom:2rem;animation:float 2s ease-in-out infinite;}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+.ns-input{background:rgba(255,255,255,.08);border:2px solid var(--dim);border-radius:16px;padding:14px 22px;font-size:1.1rem;font-family:'Nunito',sans-serif;color:var(--text);width:280px;outline:none;text-align:center;transition:border .2s;}
+.ns-input:focus{border-color:var(--accent);}
+.ns-input::placeholder{color:var(--dim);}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#1a0a2e;border:none;border-radius:16px;padding:14px 28px;font-size:1.1rem;font-family:'Fredoka One',cursive;cursor:pointer;transition:transform .1s,box-shadow .2s;box-shadow:0 4px 20px rgba(240,165,0,.3);letter-spacing:.5px;}
+.btn:active{transform:scale(.94);}
+.btn.secondary{background:rgba(255,255,255,.1);color:var(--text);box-shadow:none;border:2px solid var(--dim);}
+.btn.danger{background:var(--accent2);}
+.btn.big{width:280px;margin-top:10px;font-size:1.15rem;}
+
+/* ── Lobby Screen ── */
+#lobbyScreen{gap:16px;}
+.ls-title{font-family:'Fredoka One',cursive;font-size:2rem;color:var(--accent);}
+.ls-grid{display:flex;flex-direction:column;gap:12px;width:300px;}
+.ls-section{background:rgba(255,255,255,.05);border-radius:16px;padding:16px;border:1px solid rgba(255,255,255,.08);}
+.ls-section h3{font-size:.85rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;}
+.code-row{display:flex;gap:8px;}
+.code-input{flex:1;background:rgba(255,255,255,.08);border:2px solid var(--dim);border-radius:12px;padding:10px;font-size:1rem;font-family:'Nunito',sans-serif;color:var(--text);outline:none;text-align:center;letter-spacing:3px;text-transform:uppercase;}
+.code-input:focus{border-color:var(--accent);}
+
+/* ── In-Game HUD ── */
+#gameCanvas{position:fixed;inset:0;touch-action:none;}
+#hud{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;z-index:50;pointer-events:none;}
+.hud-top{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px 0;}
+.hud-coins{background:rgba(0,0,0,.6);backdrop-filter:blur(8px);border-radius:12px;padding:8px 14px;font-family:'Fredoka One',cursive;font-size:1.2rem;color:var(--accent);border:1px solid rgba(240,165,0,.3);}
+.hud-location{background:rgba(0,0,0,.6);backdrop-filter:blur(8px);border-radius:12px;padding:8px 14px;font-size:.85rem;color:var(--text);}
+.hud-held{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);backdrop-filter:blur(8px);border-radius:12px;padding:6px 16px;font-size:.9rem;color:var(--green);border:1px solid var(--green);display:none;z-index:50;}
+
+/* ── Joystick ── */
+#joystick{position:fixed;bottom:calc(env(safe-area-inset-bottom,0) + 110px);left:30px;z-index:60;touch-action:none;}
+.joy-base{width:110px;height:110px;border-radius:50%;background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;position:relative;}
+.joy-knob{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.9),rgba(255,255,255,.4));position:absolute;box-shadow:0 4px 12px rgba(0,0,0,.4);transition:none;}
+
+/* ── Action Buttons ── */
+#actionBtns{position:fixed;bottom:calc(env(safe-area-inset-bottom,0) + 110px);right:20px;z-index:60;display:flex;flex-direction:column;gap:12px;align-items:center;}
+.act-btn{width:68px;height:68px;border-radius:50%;border:none;font-size:1.6rem;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);transition:transform .1s,opacity .1s;-webkit-tap-highlight-color:transparent;}
+.act-btn:active{transform:scale(.88);}
+#grabBtn{background:radial-gradient(circle at 35% 35%,#f9ca24,#f0a500);}
+#shopBtn{background:radial-gradient(circle at 35% 35%,#6c5ce7,#4834d4);}
+#chatToggle{background:radial-gradient(circle at 35% 35%,#00b894,#00877a);width:56px;height:56px;font-size:1.3rem;}
+
+/* ── Minimap ── */
+#minimap{position:fixed;bottom:calc(env(safe-area-inset-bottom,0) + 16px);left:50%;transform:translateX(-50%);z-index:50;touch-action:none;}
+#minimapCanvas{border-radius:10px;border:1px solid rgba(255,255,255,.15);box-shadow:0 4px 16px rgba(0,0,0,.5);}
+
+/* ── Chat ── */
+#chatBox{position:fixed;bottom:calc(env(safe-area-inset-bottom,0) + 240px);left:0;right:0;z-index:55;pointer-events:none;padding:0 10px;}
+#chatMessages{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow:hidden;justify-content:flex-end;}
+.chat-msg{background:rgba(0,0,0,.65);backdrop-filter:blur(6px);border-radius:10px;padding:5px 10px;font-size:.82rem;max-width:75%;word-break:break-word;animation:fadeMsg .3s ease;}
+@keyframes fadeMsg{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:translateY(0);}}
+.chat-msg.system{color:var(--accent);font-style:italic;align-self:center;background:rgba(240,165,0,.15);border:1px solid rgba(240,165,0,.2);}
+.chat-msg .cn{font-weight:800;margin-right:4px;}
+#chatInputArea{position:fixed;bottom:calc(env(safe-area-inset-bottom,0) + 16px);left:0;right:0;z-index:70;display:none;padding:0 10px;pointer-events:all;}
+#chatInputRow{display:flex;gap:8px;background:rgba(0,0,0,.85);border-radius:16px;padding:8px 10px;border:1px solid var(--dim);}
+#chatInput{flex:1;background:transparent;border:none;color:var(--text);font-family:'Nunito',sans-serif;font-size:1rem;outline:none;}
+#chatSend{background:var(--accent);border:none;border-radius:10px;padding:6px 14px;color:#1a0a2e;font-family:'Fredoka One',cursive;cursor:pointer;}
+
+/* ── Shop ── */
+#shopPanel{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.85);backdrop-filter:blur(10px);display:none;flex-direction:column;padding:env(safe-area-inset-top,20px) 16px 20px;gap:12px;}
+#shopPanel.open{display:flex;}
+.shop-header{display:flex;align-items:center;justify-content:space-between;}
+.shop-title{font-family:'Fredoka One',cursive;font-size:1.8rem;color:var(--accent);}
+.close-btn{background:rgba(255,255,255,.1);border:none;color:var(--text);font-size:1.5rem;width:42px;height:42px;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.close-btn:active{transform:scale(.9);}
+.shop-coins-display{background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.3);border-radius:12px;padding:10px 16px;font-family:'Fredoka One',cursive;font-size:1.1rem;color:var(--accent);}
+.shop-grid{display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;}
+.trait-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:14px;transition:background .2s,border .2s;}
+.trait-card.owned{border-color:var(--green);background:rgba(0,230,118,.07);}
+.trait-icon{font-size:2.2rem;}
+.trait-info{flex:1;}
+.trait-name{font-weight:800;font-size:1rem;}
+.trait-desc{font-size:.82rem;color:var(--dim);margin-top:2px;}
+.trait-buy{background:var(--accent);border:none;border-radius:10px;padding:8px 16px;font-family:'Fredoka One',cursive;font-size:.9rem;cursor:pointer;color:#1a0a2e;}
+.trait-buy:active{transform:scale(.92);}
+.trait-buy.owned{background:var(--green);color:#1a0a2e;}
+.trait-buy:disabled{background:#444;color:#888;cursor:default;}
+
+/* ── Scoreboard ── */
+#scoreboard{position:fixed;top:env(safe-area-inset-top,0);right:0;z-index:51;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);border-radius:0 0 0 16px;padding:10px 14px;min-width:150px;pointer-events:none;}
+#scoreboard h4{font-size:.75rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;}
+.sb-entry{display:flex;align-items:center;gap:6px;font-size:.85rem;margin-bottom:3px;}
+.sb-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.sb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sb-score{font-family:'Fredoka One',cursive;color:var(--accent);}
+
+/* ── Lobby Code Display ── */
+#gameCode{position:fixed;top:calc(env(safe-area-inset-top,0) + 10px);left:50%;transform:translateX(-50%);background:rgba(0,0,0,.65);backdrop-filter:blur(8px);border-radius:10px;padding:5px 12px;font-size:.75rem;color:var(--dim);z-index:51;pointer-events:none;}
+#gameCode span{color:var(--accent);font-family:'Fredoka One',cursive;letter-spacing:2px;}
+
+/* ── Notification Toast ── */
+#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);color:var(--green);font-family:'Fredoka One',cursive;font-size:1.3rem;padding:14px 28px;border-radius:18px;border:2px solid var(--green);z-index:200;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;}
+#toast.show{opacity:1;}
+
+/* ── Particle Layer ── */
+#particles{position:fixed;inset:0;pointer-events:none;z-index:49;}
+</style>
+</head>
+<body>
+
+<!-- ════ NAME SCREEN ════ -->
+<div class="screen" id="nameScreen">
+  <div class="pigeons-deco">🐦🐦🐦</div>
+  <div class="ns-logo">PIGEON GARAGE</div>
+  <div class="ns-sub">Catch 'em. Train 'em. Rule the coop.</div>
+  <input class="ns-input" id="nameInput" type="text" maxlength="16" placeholder="Your name..." autocomplete="off" spellcheck="false"/>
+  <button class="btn big" id="toLobbies">Continue →</button>
+</div>
+
+<!-- ════ LOBBY SCREEN ════ -->
+<div class="screen hidden" id="lobbyScreen">
+  <div class="ls-title">🐦 Choose Your Coop</div>
+  <div class="ls-grid">
+    <div class="ls-section">
+      <h3>Public Match</h3>
+      <button class="btn big" id="joinPublicBtn">Join Public Game</button>
+    </div>
+    <div class="ls-section">
+      <h3>Private Lobby</h3>
+      <button class="btn big" id="createPrivateBtn">Create Private Lobby</button>
+      <div style="margin-top:10px;text-align:center;font-size:.85rem;color:var(--dim);">— or join one —</div>
+      <div class="code-row" style="margin-top:10px;">
+        <input class="code-input" id="codeInput" type="text" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false"/>
+        <button class="btn" id="joinCodeBtn" style="padding:10px 18px;">Join</button>
+      </div>
+    </div>
+    <button class="btn secondary" id="backToName" style="margin-top:4px;">← Back</button>
+  </div>
+</div>
+
+<!-- ════ GAME LAYER ════ -->
+<canvas id="gameCanvas"></canvas>
+<canvas id="particles"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-coins" id="coinDisplay">🪙 200</div>
+    <div class="hud-location" id="locDisplay">🏠 Garage</div>
+  </div>
+</div>
+<div class="hud-held" id="heldDisplay">Holding pigeon! Release in garage 🏠</div>
+<div id="gameCode">CODE: <span id="lobbyCodeText">------</span></div>
+
+<!-- Scoreboard -->
+<div id="scoreboard">
+  <h4>Scoreboard</h4>
+  <div id="sbList"></div>
+</div>
+
+<!-- Joystick -->
+<div id="joystick">
+  <div class="joy-base">
+    <div class="joy-knob" id="joyKnob"></div>
+  </div>
+</div>
+
+<!-- Action Buttons -->
+<div id="actionBtns">
+  <button class="act-btn" id="grabBtn" title="Grab/Release Pigeon">🤏</button>
+  <button class="act-btn" id="shopBtn" title="Shop">🛒</button>
+  <button class="act-btn" id="chatToggle" title="Chat">💬</button>
+</div>
+
+<!-- Minimap -->
+<div id="minimap">
+  <canvas id="minimapCanvas" width="100" height="100"></canvas>
+</div>
+
+<!-- Chat -->
+<div id="chatBox">
+  <div id="chatMessages"></div>
+</div>
+<div id="chatInputArea">
+  <div id="chatInputRow">
+    <input id="chatInput" type="text" maxlength="120" placeholder="Message..." autocomplete="off"/>
+    <button id="chatSend">Send</button>
+  </div>
+</div>
+
+<!-- Shop Panel -->
+<div id="shopPanel">
+  <div class="shop-header">
+    <div class="shop-title">🛒 Trait Shop</div>
+    <button class="close-btn" id="closeShop">✕</button>
+  </div>
+  <div class="shop-coins-display" id="shopCoins">🪙 200 coins</div>
+  <div class="shop-grid" id="shopGrid"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// CONFIG — UPDATE THIS TO YOUR RAILWAY URL
+// ═══════════════════════════════════════════════════
+const SERVER_URL = window.PIGEON_SERVER || "http://localhost:3001";
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let socket = null;
+let playerName = "";
+let myId = "";
+let lobbyId = "";
+let lobbyCode = "";
+let mapConfig = { MAP_W:2400, MAP_H:2400, GARAGE_X:800, GARAGE_Y:800, GARAGE_W:800, GARAGE_H:800 };
+let availableTraits = [];
+let gameState = { players:{}, pigeons:{} };
+let myCoins = 200;
+let myHeld = null;
+let myTraits = [];
+
+// Canvas
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const pCanvas = document.getElementById("particles");
+const pCtx = pCanvas.getContext("2d");
+const mmCanvas = document.getElementById("minimapCanvas");
+const mmCtx = mmCanvas.getContext("2d");
+
+// Camera
+let camX = 0, camY = 0;
+let camTargetX = 0, camTargetY = 0;
+
+// Joystick
+let joyActive = false, joyId = -1;
+let joyDX = 0, joyDY = 0;
+let joyStartX = 0, joyStartY = 0;
+const JOY_MAX = 42;
+const PLAYER_SPEED = 5;
+
+// Swipe camera
+let swipeActive = false, swipeId = -1;
+let swipeStartX = 0, swipeStartY = 0;
+let camOffsetX = 0, camOffsetY = 0;
+let swipeCamX = 0, swipeCamY = 0;
+
+// Particles
+let particles = [];
+
+// Player local position (interpolated)
+let myX = 0, myY = 0;
+let inited = false;
+
+// ═══════════════════════════════════════════════════
+// RESIZE
+// ═══════════════════════════════════════════════════
+function resize() {
+  canvas.width = pCanvas.width = window.innerWidth;
+  canvas.height = pCanvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// ═══════════════════════════════════════════════════
+// NAME SCREEN
+// ═══════════════════════════════════════════════════
+document.getElementById("toLobbies").addEventListener("click", () => {
+  const n = document.getElementById("nameInput").value.trim();
+  if (!n) { shakeEl(document.getElementById("nameInput")); return; }
+  playerName = n;
+  showScreen("lobbyScreen");
+});
+document.getElementById("nameInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("toLobbies").click();
+});
+document.getElementById("backToName").addEventListener("click", () => showScreen("nameScreen"));
+
+// ═══════════════════════════════════════════════════
+// LOBBY SCREEN
+// ═══════════════════════════════════════════════════
+document.getElementById("joinPublicBtn").addEventListener("click", () => {
+  connectSocket();
+  socket.emit("joinPublic", { name: playerName }, (res) => {
+    if (res.success) startGame(res);
+    else toast("Failed: " + (res.error || "Unknown error"));
+  });
+});
+
+document.getElementById("createPrivateBtn").addEventListener("click", () => {
+  connectSocket();
+  socket.emit("createLobby", { name: playerName, isPublic: false }, (res) => {
+    if (res.success) startGame(res);
+    else toast("Failed: " + (res.error || "Unknown error"));
+  });
+});
+
+document.getElementById("joinCodeBtn").addEventListener("click", () => {
+  const code = document.getElementById("codeInput").value.trim().toUpperCase();
+  if (code.length !== 6) { shakeEl(document.getElementById("codeInput")); return; }
+  connectSocket();
+  socket.emit("joinByCode", { name: playerName, code }, (res) => {
+    if (res.success) startGame(res);
+    else toast("❌ " + (res.error || "Invalid code"));
+  });
+});
+document.getElementById("codeInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("joinCodeBtn").click();
+});
+
+// ═══════════════════════════════════════════════════
+// SOCKET
+// ═══════════════════════════════════════════════════
+function connectSocket() {
+  if (socket && socket.connected) return;
+  socket = io(SERVER_URL, { transports:["websocket","polling"] });
+
+  socket.on("gameState", (state) => {
+    gameState = state;
+    const me = state.players[myId];
+    if (me) {
+      myCoins = me.coins;
+      myHeld = me.heldPigeon;
+      myTraits = me.traits || [];
+      document.getElementById("coinDisplay").textContent = "🪙 " + myCoins;
+      document.getElementById("heldDisplay").style.display = myHeld ? "block" : "none";
+      if (!inited) {
+        myX = me.x; myY = me.y;
+        camX = myX - canvas.width/2;
+        camY = myY - canvas.height/2;
+        inited = true;
+      }
+    }
+    updateScoreboard(state.players);
+  });
+
+  socket.on("chat", (msg) => addChatMsg(msg));
+  socket.on("pigeonScored", (data) => {
+    toast(`🎉 ${data.playerName} scored ${data.coins} coins!`);
+    spawnConfetti(canvas.width/2, canvas.height/2);
+  });
+  socket.on("playerJoined", (d) => addChatMsg({ system:true, msg:`${d.name} joined 🐦`, ts:Date.now() }));
+  socket.on("playerLeft", (d) => addChatMsg({ system:true, msg:`${d.name} left 🕊️`, ts:Date.now() }));
+}
+
+// ═══════════════════════════════════════════════════
+// START GAME
+// ═══════════════════════════════════════════════════
+function startGame(res) {
+  myId = socket.id;
+  lobbyId = res.lobbyId;
+  lobbyCode = res.code;
+  mapConfig = res.mapConfig;
+  availableTraits = res.traits;
+
+  document.getElementById("lobbyCodeText").textContent = lobbyCode;
+
+  // Set player start pos at garage center
+  myX = mapConfig.GARAGE_X + mapConfig.GARAGE_W/2;
+  myY = mapConfig.GARAGE_Y + mapConfig.GARAGE_H/2;
+
+  showScreen(null);
+  buildShop();
+  requestAnimationFrame(gameLoop);
+  setInterval(sendMove, 50);
+}
+
+// ═══════════════════════════════════════════════════
+// MOVEMENT
+// ═══════════════════════════════════════════════════
+let lastSentX = -1, lastSentY = -1;
+function sendMove() {
+  if (!socket || !myId) return;
+  if (Math.abs(myX - lastSentX) < 0.5 && Math.abs(myY - lastSentY) < 0.5) return;
+  socket.emit("move", { x: myX, y: myY });
+  lastSentX = myX; lastSentY = myY;
+}
+
+// ═══════════════════════════════════════════════════
+// JOYSTICK TOUCH HANDLING
+// ═══════════════════════════════════════════════════
+const joyEl = document.getElementById("joystick");
+const joyBase = joyEl.querySelector(".joy-base");
+const joyKnob = document.getElementById("joyKnob");
+const joyRect = () => joyBase.getBoundingClientRect();
+
+joyEl.addEventListener("touchstart", (e) => {
+  if (joyActive) return;
+  const t = e.changedTouches[0];
+  const r = joyRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  const dx = t.clientX - cx, dy = t.clientY - cy;
+  if (Math.sqrt(dx*dx+dy*dy) < 70) {
+    joyActive = true; joyId = t.identifier;
+    joyStartX = cx; joyStartY = cy;
+  }
+}, {passive:true});
+
+window.addEventListener("touchmove", (e) => {
+  for (const t of e.changedTouches) {
+    if (joyActive && t.identifier === joyId) {
+      const dx = t.clientX - joyStartX;
+      const dy = t.clientY - joyStartY;
+      const dist = Math.sqrt(dx*dx+dy*dy);
+      const clamped = Math.min(dist, JOY_MAX);
+      const angle = Math.atan2(dy, dx);
+      joyDX = Math.cos(angle) * clamped / JOY_MAX;
+      joyDY = Math.sin(angle) * clamped / JOY_MAX;
+      joyKnob.style.left = (Math.cos(angle)*clamped) + "px";
+      joyKnob.style.top = (Math.sin(angle)*clamped) + "px";
+    }
+    // Swipe camera (right side)
+    if (swipeActive && t.identifier === swipeId) {
+      const dx = t.clientX - swipeStartX;
+      const dy = t.clientY - swipeStartY;
+      camOffsetX = -dx * 1.8;
+      camOffsetY = -dy * 1.8;
+    }
+  }
+}, {passive:true});
+
+window.addEventListener("touchend", (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      joyActive = false; joyId = -1;
+      joyDX = 0; joyDY = 0;
+      joyKnob.style.left = "0"; joyKnob.style.top = "0";
+    }
+    if (t.identifier === swipeId) {
+      swipeActive = false; swipeId = -1;
+      camOffsetX = 0; camOffsetY = 0;
+    }
+  }
+}, {passive:true});
+
+// Right-side swipe for camera
+canvas.addEventListener("touchstart", (e) => {
+  for (const t of e.changedTouches) {
+    if (!swipeActive && t.clientX > window.innerWidth * 0.4) {
+      swipeActive = true; swipeId = t.identifier;
+      swipeStartX = t.clientX; swipeStartY = t.clientY;
+    }
+  }
+}, {passive:true});
+
+// ═══════════════════════════════════════════════════
+// GRAB / RELEASE
+// ═══════════════════════════════════════════════════
+document.getElementById("grabBtn").addEventListener("click", () => {
+  if (!socket) return;
+  if (myHeld) {
+    socket.emit("release", {}, (res) => {
+      if (res?.success) { toast(myHeld ? "Released!" : "Scored! 🎉"); }
+    });
+  } else {
+    socket.emit("grab", {}, (res) => {
+      if (res?.success) toast("Grabbed a pigeon! 🐦");
+      else toast("No pigeon nearby!");
+    });
+  }
+});
+
+// ═══════════════════════════════════════════════════
+// SHOP
+// ═══════════════════════════════════════════════════
+document.getElementById("shopBtn").addEventListener("click", () => openShop());
+document.getElementById("closeShop").addEventListener("click", () => document.getElementById("shopPanel").classList.remove("open"));
+
+function openShop() {
+  document.getElementById("shopCoins").textContent = "🪙 " + myCoins + " coins";
+  buildShop();
+  document.getElementById("shopPanel").classList.add("open");
+}
+
+function buildShop() {
+  const grid = document.getElementById("shopGrid");
+  grid.innerHTML = "";
+  for (const trait of availableTraits) {
+    const owned = myTraits.includes(trait.id);
+    const card = document.createElement("div");
+    card.className = "trait-card" + (owned ? " owned" : "");
+    card.innerHTML = `
+      <div class="trait-icon">${trait.icon}</div>
+      <div class="trait-info">
+        <div class="trait-name">${trait.name}</div>
+        <div class="trait-desc">${trait.desc}</div>
+      </div>
+      <button class="trait-buy ${owned?"owned":""}" data-id="${trait.id}" ${owned?"disabled":""}>
+        ${owned ? "✓ Owned" : "🪙 " + trait.price}
+      </button>`;
+    grid.appendChild(card);
+  }
+  grid.querySelectorAll(".trait-buy:not([disabled])").forEach(btn => {
+    btn.addEventListener("click", () => {
+      socket.emit("buyTrait", { traitId: btn.dataset.id }, (res) => {
+        if (res.success) { myCoins = res.coins; toast("Trait unlocked! " + btn.dataset.id); openShop(); }
+        else toast("❌ " + (res.error || "Failed"));
+      });
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// CHAT
+// ═══════════════════════════════════════════════════
+let chatVisible = false;
+document.getElementById("chatToggle").addEventListener("click", () => {
+  chatVisible = !chatVisible;
+  document.getElementById("chatInputArea").style.display = chatVisible ? "block" : "none";
+  if (chatVisible) document.getElementById("chatInput").focus();
+});
+document.getElementById("chatSend").addEventListener("click", sendChat);
+document.getElementById("chatInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); sendChat(); }
+});
+function sendChat() {
+  const msg = document.getElementById("chatInput").value.trim();
+  if (!msg || !socket) return;
+  socket.emit("chat", { msg });
+  document.getElementById("chatInput").value = "";
+}
+function addChatMsg(msg) {
+  const box = document.getElementById("chatMessages");
+  const el = document.createElement("div");
+  el.className = "chat-msg" + (msg.system ? " system" : "");
+  if (msg.system) {
+    el.textContent = msg.msg;
+  } else {
+    el.innerHTML = `<span class="cn" style="color:${msg.playerColor||'#fff'}">${escHtml(msg.playerName)}:</span>${escHtml(msg.msg)}`;
+  }
+  box.appendChild(el);
+  while (box.children.length > 20) box.removeChild(box.firstChild);
+  setTimeout(() => { if (el.parentNode) el.style.opacity="0"; el.style.transition="opacity 1s"; }, 8000);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 9000);
+}
+function escHtml(t) { return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+// ═══════════════════════════════════════════════════
+// SCOREBOARD
+// ═══════════════════════════════════════════════════
+function updateScoreboard(players) {
+  const list = document.getElementById("sbList");
+  const arr = Object.values(players).sort((a,b) => b.score - a.score).slice(0,5);
+  list.innerHTML = arr.map(p => `
+    <div class="sb-entry">
+      <div class="sb-dot" style="background:${p.color}"></div>
+      <div class="sb-name">${escHtml(p.name)}</div>
+      <div class="sb-score">🪙${p.score}</div>
+    </div>`).join("");
+}
+
+// ═══════════════════════════════════════════════════
+// PARTICLES / CONFETTI
+// ═══════════════════════════════════════════════════
+function spawnConfetti(cx, cy) {
+  for (let i = 0; i < 30; i++) {
+    particles.push({
+      x: cx, y: cy,
+      vx: (Math.random()-0.5)*10,
+      vy: (Math.random()-1.5)*8,
+      life: 1, color: ["#f0a500","#ff6b6b","#00e676","#40c4ff","#a29bfe"][Math.floor(Math.random()*5)],
+      size: 4 + Math.random()*6,
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// GAME LOOP
+// ═══════════════════════════════════════════════════
+const PIGEON_EMOJIS = { speed:"⚡", calm:"😌", shiny:"✨", big:"🦤", tiny:"🐣", golden:"🪙" };
+
+function gameLoop(ts) {
+  const W = canvas.width, H = canvas.height;
+  const { MAP_W, MAP_H, GARAGE_X, GARAGE_Y, GARAGE_W, GARAGE_H } = mapConfig;
+
+  // Move local player
+  if (joyActive && inited) {
+    myX = Math.max(0, Math.min(MAP_W, myX + joyDX * PLAYER_SPEED));
+    myY = Math.max(0, Math.min(MAP_H, myY + joyDY * PLAYER_SPEED));
+    const inGarage = myX>GARAGE_X&&myX<GARAGE_X+GARAGE_W&&myY>GARAGE_Y&&myY<GARAGE_Y+GARAGE_H;
+    document.getElementById("locDisplay").textContent = inGarage ? "🏠 Garage" : "🌿 Outside";
+    document.getElementById("grabBtn").textContent = myHeld ? "📤" : "🤏";
+  }
+
+  // Camera: follow player smoothly, offset by swipe
+  const targetCX = myX - W/2 + camOffsetX;
+  const targetCY = myY - H/2 + camOffsetY;
+  camX += (targetCX - camX) * 0.12;
+  camY += (targetCY - camY) * 0.12;
+  camX = Math.max(0, Math.min(MAP_W - W, camX));
+  camY = Math.max(0, Math.min(MAP_H - H, camY));
+
+  // ── Draw ──
+  ctx.clearRect(0, 0, W, H);
+
+  // Background: outside
+  ctx.fillStyle = "#1b3a1b";
+  ctx.fillRect(0, 0, W, H);
+
+  // Ground tiles
+  const tileSize = 80;
+  const startTX = Math.floor(camX / tileSize) * tileSize;
+  const startTY = Math.floor(camY / tileSize) * tileSize;
+  for (let tx = startTX; tx < camX + W + tileSize; tx += tileSize) {
+    for (let ty = startTY; ty < camY + H + tileSize; ty += tileSize) {
+      const gx = tx - camX, gy = ty - camY;
+      const col = ((Math.floor(tx/tileSize) + Math.floor(ty/tileSize)) % 2 === 0) ? "#1f421f" : "#1b3a1b";
+      ctx.fillStyle = col;
+      ctx.fillRect(gx, gy, tileSize, tileSize);
+    }
+  }
+
+  // Garage
+  const gx = GARAGE_X - camX, gy = GARAGE_Y - camY;
+
+  // Garage floor
+  ctx.fillStyle = "#3d2b6b";
+  ctx.fillRect(gx, gy, GARAGE_W, GARAGE_H);
+  // Garage floor tiles
+  for (let tx = 0; tx < GARAGE_W; tx += 60) {
+    for (let ty = 0; ty < GARAGE_H; ty += 60) {
+      ctx.fillStyle = ((Math.floor(tx/60)+Math.floor(ty/60))%2===0) ? "rgba(255,255,255,.03)" : "rgba(0,0,0,.03)";
+      ctx.fillRect(gx+tx, gy+ty, 60, 60);
+    }
+  }
+  // Garage walls
+  ctx.strokeStyle = "#8b6fff";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(gx, gy, GARAGE_W, GARAGE_H);
+
+  // Garage label
+  ctx.fillStyle = "rgba(255,255,255,.12)";
+  ctx.font = "bold 36px Fredoka One, cursive";
+  ctx.textAlign = "center";
+  ctx.fillText("🏠 GARAGE", gx + GARAGE_W/2, gy + GARAGE_H/2);
+
+  // Garage entry glow
+  ctx.shadowColor = "#8b6fff";
+  ctx.shadowBlur = 20;
+  ctx.strokeStyle = "#8b6fff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(gx-2, gy-2, GARAGE_W+4, GARAGE_H+4);
+  ctx.shadowBlur = 0;
+
+  // Draw pigeons
+  for (const p of Object.values(gameState.pigeons || {})) {
+    const px = p.x - camX, py = p.y - camY;
+    if (px < -60 || px > W+60 || py < -60 || py > H+60) continue;
+    const sz = (p.size || 1) * 18;
+    const held = !!p.heldBy;
+
+    ctx.save();
+    ctx.translate(px, py);
+    if (held) { ctx.shadowColor="#40c4ff"; ctx.shadowBlur=14; }
+    if (p.trait === "shiny") { ctx.shadowColor="#f9ca24"; ctx.shadowBlur=18; }
+    if (p.trait === "golden") { ctx.shadowColor="#ffd700"; ctx.shadowBlur=22; }
+
+    // Pigeon body
+    ctx.fillStyle = p.color || "#808080";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, sz, sz*0.7, 0, 0, Math.PI*2);
+    ctx.fill();
+    // Head
+    ctx.beginPath();
+    ctx.arc(sz*0.6, -sz*0.5, sz*0.45, 0, Math.PI*2);
+    ctx.fill();
+    // Eye
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(sz*0.78, -sz*0.6, sz*0.12, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#333";
+    ctx.beginPath();
+    ctx.arc(sz*0.82, -sz*0.6, sz*0.07, 0, Math.PI*2);
+    ctx.fill();
+    // Beak
+    ctx.fillStyle = "#f0a500";
+    ctx.beginPath();
+    ctx.moveTo(sz+sz*0.1, -sz*0.5);
+    ctx.lineTo(sz+sz*0.4, -sz*0.45);
+    ctx.lineTo(sz+sz*0.1, -sz*0.38);
+    ctx.closePath();
+    ctx.fill();
+    // Wing
+    ctx.fillStyle = "rgba(0,0,0,.2)";
+    ctx.beginPath();
+    ctx.ellipse(-sz*0.1, sz*0.1, sz*0.55, sz*0.22, -0.3, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    // Trait badge
+    if (p.trait) {
+      ctx.font = `${sz*0.8}px serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(PIGEON_EMOJIS[p.trait]||"", 0, -sz*1.1);
+    }
+    ctx.restore();
+  }
+
+  // Draw other players
+  for (const [pid, p] of Object.entries(gameState.players || {})) {
+    if (pid === myId) continue;
+    const px = p.x - camX, py = p.y - camY;
+    if (px < -60 || px > W+60 || py < -60 || py > H+60) continue;
+    drawPlayer(px, py, p.color || "#4ecdc4", p.name, false);
+  }
+
+  // Draw my player
+  const myScreenX = myX - camX, myScreenY = myY - camY;
+  drawPlayer(myScreenX, myScreenY, "#f9ca24", playerName, true);
+
+  // Grab radius indicator
+  if (!myHeld) {
+    ctx.strokeStyle = "rgba(255,255,255,.15)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.arc(myScreenX, myScreenY, 60, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Particles
+  pCtx.clearRect(0, 0, W, H);
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.life -= 0.025;
+    pCtx.globalAlpha = p.life;
+    pCtx.fillStyle = p.color;
+    pCtx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+  }
+  pCtx.globalAlpha = 1;
+
+  // Minimap
+  drawMinimap();
+
+  requestAnimationFrame(gameLoop);
+}
+
+function drawPlayer(px, py, color, name, isMe) {
+  ctx.save();
+  ctx.translate(px, py);
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,.25)";
+  ctx.beginPath();
+  ctx.ellipse(2, 4, 14, 6, 0, 0, Math.PI*2);
+  ctx.fill();
+  // Body
+  ctx.fillStyle = color;
+  ctx.shadowColor = isMe ? "#f9ca24" : color;
+  ctx.shadowBlur = isMe ? 14 : 8;
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI*2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // Face
+  ctx.fillStyle = "rgba(0,0,0,.4)";
+  ctx.font = "14px serif";
+  ctx.textAlign = "center";
+  ctx.fillText(isMe ? "😊" : "🙂", 0, 5);
+  // Name tag
+  ctx.fillStyle = "rgba(0,0,0,.65)";
+  const tw = ctx.measureText(name).width + 10;
+  ctx.beginPath();
+  ctx.roundRect(-tw/2, -36, tw, 18, 6);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 11px Nunito, sans-serif";
+  ctx.fillText(name, 0, -23);
+  ctx.restore();
+}
+
+function drawMinimap() {
+  const { MAP_W, MAP_H, GARAGE_X, GARAGE_Y, GARAGE_W, GARAGE_H } = mapConfig;
+  const MM = 100;
+  const scaleX = MM / MAP_W, scaleY = MM / MAP_H;
+  mmCtx.clearRect(0, 0, MM, MM);
+  // BG
+  mmCtx.fillStyle = "rgba(20,10,40,.85)";
+  mmCtx.fillRect(0, 0, MM, MM);
+  // Garage
+  mmCtx.fillStyle = "#3d2b6b";
+  mmCtx.fillRect(GARAGE_X*scaleX, GARAGE_Y*scaleY, GARAGE_W*scaleX, GARAGE_H*scaleY);
+  // Pigeons
+  for (const p of Object.values(gameState.pigeons || {})) {
+    mmCtx.fillStyle = p.heldBy ? "#40c4ff" : "#f0a500";
+    mmCtx.fillRect(p.x*scaleX - 1, p.y*scaleY - 1, 3, 3);
+  }
+  // Players
+  for (const [pid, p] of Object.entries(gameState.players || {})) {
+    mmCtx.fillStyle = pid === myId ? "#f9ca24" : (p.color || "#4ecdc4");
+    mmCtx.beginPath();
+    mmCtx.arc(p.x*scaleX, p.y*scaleY, 3, 0, Math.PI*2);
+    mmCtx.fill();
+  }
+  // My position (if before first state)
+  if (!gameState.players[myId]) {
+    mmCtx.fillStyle = "#f9ca24";
+    mmCtx.beginPath();
+    mmCtx.arc(myX*scaleX, myY*scaleY, 3, 0, Math.PI*2);
+    mmCtx.fill();
+  }
+  // Camera rect
+  mmCtx.strokeStyle = "rgba(255,255,255,.3)";
+  mmCtx.lineWidth = 1;
+  mmCtx.strokeRect(camX*scaleX, camY*scaleY, canvas.width*scaleX, canvas.height*scaleY);
+}
+
+// ═══════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.add("hidden"));
+  if (id) document.getElementById(id)?.classList.remove("hidden");
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function shakeEl(el) {
+  el.style.animation = "none";
+  el.style.border = "2px solid var(--accent2)";
+  setTimeout(() => { el.style.border = ""; }, 800);
+}
+</script>
+</body>
+</html>
